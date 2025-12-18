@@ -1,47 +1,91 @@
-import argparse
 import sys
-import json  # <--- CRITICAL IMPORT
+import json
+import os
+import PyPDF2
 import ai_module 
+import voice_module # Import the new module
+
+def read_file_content(file_path):
+    """Helper to extract text from .txt or .pdf"""
+    if not os.path.exists(file_path):
+        return None
+    
+    ext = os.path.splitext(file_path)[1].lower()
+    
+    try:
+        if ext == '.pdf':
+            text = ""
+            with open(file_path, 'rb') as f:
+                reader = PyPDF2.PdfReader(f)
+                for page in reader.pages:
+                    text += page.extract_text() + "\n"
+            return text
+        else:
+            # Assume plain text for others
+            with open(file_path, 'r', encoding='utf-8') as f:
+                return f.read()
+    except Exception as e:
+        return f"Error reading file: {str(e)}"
 
 def main():
-    # 1. Setup the "Menu" of accepted arguments
-    parser = argparse.ArgumentParser(description="AI Engine for Electron App")
+    # React shows Loader during this time (approx 5-10s)
+    voice_module.preload_model()
     
-    parser.add_argument("--tool", type=str, required=True, help="The tool to use (translation, chat, etc)")
-    parser.add_argument("--text", type=str, help="The input text to process")
-    parser.add_argument("--input_lang", type=str, default="Auto", help="Source language")
-    parser.add_argument("--output_lang", type=str, default="English", help="Target language")
-    
-    # Parse the arguments sent by Electron
-    args = parser.parse_args()
-    
-    # 2. Route the request to the right worker
-    if args.tool == "translation":
-        if not args.text:
-            # We print an error JSON so Electron knows what happened
-            error_response = {"error": "Text argument is required"}
-            print(json.dumps(error_response))
-            return
+    # 2. SIGNAL READY
+    print("ENGINE_READY", flush=True)
+    while True:
+        try:
+            line = sys.stdin.readline()
+            if not line: break
             
-        # Call the function (Returns a Python Dictionary now)
-        result_dict = ai_module.translate(args.text, args.input_lang, args.output_lang)
-        
-        # CRITICAL: Convert Python Dict -> JSON String for Electron
-        print(json.dumps(result_dict))
-
-    elif args.tool == "chat":
-        if not args.text:
-            print("Error: --text is required for chat")
-            return
+            payload = json.loads(line)
+            tool = payload.get("tool")
             
-        # Chat still returns a simple string (for now)
-        result = ai_module.chat_response(args.text)
-        print(result)
-        
-    else:
-        print(f"Error: Unknown tool '{args.tool}'")
+            # --- INPUT PRE-PROCESSING (Handle Files) ---
+            # If a file path is provided, we read it and OVERWRITE the 'text' variable
+            file_path = payload.get("filePath")
+            text = payload.get("text")
+            
+            if file_path:
+                file_content = read_file_content(file_path)
+                if file_content:
+                    # If user typed text too (e.g., "Summarize this"), prepend it
+                    if text:
+                        text = f"{text}\n\nFile Content:\n{file_content}"
+                    else:
+                        text = file_content
 
-    sys.stdout.flush()
+            # --- ROUTING ---
+            result = None
+
+            if tool == "translation":
+                input_lang = payload.get("input_lang", "Auto")
+                output_lang = payload.get("output_lang", "English")
+                result = ai_module.translate(text, input_lang, output_lang)
+
+            elif tool == "chat":
+                result = ai_module.chat_response(text)
+            
+            # NEW: Voice Tools
+            elif tool == "voice-transcribe":
+                audio_path = payload.get("audioPath")
+                transcription = voice_module.transcribe_audio(audio_path)
+                result = transcription # Just return the string
+                
+            elif tool == "voice-speak":
+                text_to_speak = payload.get("text")
+                audio_file = voice_module.speak_text(text_to_speak)
+                result = audio_file # Return path to the file
+            
+            else:
+                result = {"error": f"Unknown tool: {tool}"}
+
+            print(json.dumps(result))
+            sys.stdout.flush()
+
+        except Exception as e:
+            print(json.dumps({"error": str(e)}))
+            sys.stdout.flush()
 
 if __name__ == "__main__":
     main()

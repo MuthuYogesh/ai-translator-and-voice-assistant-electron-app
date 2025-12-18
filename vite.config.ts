@@ -17,6 +17,15 @@ export default defineConfig({
     electron({
       main: {
         entry: 'electron/main.js',
+        vite: {
+          build: {
+            rollupOptions: {
+              // 👇 THIS IS THE FIX. 
+              // We must tell Vite: "Do NOT bundle these files!"
+              external: ['better-sqlite3', 'sqlite3', 'serialport'], 
+            },
+          },
+        },
       },
       preload: {
         input: 'electron/preload.js',

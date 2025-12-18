@@ -13,15 +13,18 @@
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.4",
     "@tailwindcss/vite": "^4.1.17",
+    "better-sqlite3": "^12.5.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.555.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-router-dom": "^7.10.1",
     "tailwind-merge": "^3.4.0",
     "tailwindcss": "^4.1.17"
   },
   "devDependencies": {
+    "@electron/rebuild": "^4.0.2",
     "@eslint/js": "^9.39.1",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.5",
@@ -31,6 +34,7 @@
     "concurrently": "^9.2.1",
     "cross-env": "^10.1.0",
     "electron": "^39.2.4",
+    "electron-rebuild": "^3.2.9",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
@@ -41,5 +45,29 @@
     "vite": "^7.2.4",
     "vite-plugin-electron": "^0.29.0",
     "wait-on": "^9.0.3"
+  },
+  "build": {
+    "appId": "com.lntva.app",
+    "productName": "LNTVA Assistant",
+    "files": [
+      "build/**/*",
+      "public/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/api_server",
+        "to": "api_server",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "linux": {
+      "target": [
+        "deb"
+      ],
+      "icon": "public/icon.png",
+      "category": "Science"
+    }
   }
 }
